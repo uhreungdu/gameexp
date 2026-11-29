@@ -1,4 +1,4 @@
-// User-created records stay in this browser under the existing storage key.
+// New records and edits to built-in games stay under the existing browser storage key.
 const RecordStore = (() => {
   const KEY = 'play-notes.custom-games.v1';
   const groups = ['RPG', '액션', '로그라이크', '덱 빌딩', '전략 · 슈터', '리듬'];
@@ -7,10 +7,17 @@ const RecordStore = (() => {
     try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url.href : ''; }
     catch { return ''; }
   };
+  const modifiedTime = value => {
+    const time = typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) : 0;
+    return Number.isFinite(time) && time > 0 ? time : 0;
+  };
   function normalize(record) {
-    if (!record || typeof record !== 'object' || !clean(record.name, 100)) throw new Error('게임명이 없는 기록이 있습니다.');
+    if (!record || typeof record !== 'object') throw new Error('게임명이 없는 기록이 있습니다.');
     const id = clean(record.id, 100);
-    if (!/^user-[a-zA-Z0-9-]+$/.test(id)) throw new Error('올바르지 않은 기록 파일입니다.');
+    const base = typeof games === 'undefined' ? undefined : games.find(game => game.id === id);
+    if (!base && !/^user-[a-zA-Z0-9-]+$/.test(id)) throw new Error('올바르지 않은 기록 파일입니다.');
+    record = {...base, ...record};
+    if (!clean(record.name, 100)) throw new Error('게임명이 없는 기록이 있습니다.');
     const hours = record.hours === '' || record.hours == null ? undefined : Number(record.hours);
     if (hours !== undefined && (!Number.isFinite(hours) || hours < 0 || hours > 1000000)) throw new Error('플레이 시간을 확인해주세요.');
     if (typeof record.cover === 'string' && record.cover.length > 1000000) throw new Error('커버 이미지가 너무 큽니다. 더 작은 이미지를 선택해주세요.');
@@ -22,7 +29,7 @@ const RecordStore = (() => {
       return { title, url, type: clean(d.type, 40) || '기획 작업물' };
     }) : [];
     const period = clean(record.period, 100);
-    return { id, custom: true, name: clean(record.name, 100), en: clean(record.en, 100),
+    return { ...base, id, custom: !base, updatedAt: modifiedTime(record.updatedAt), name: clean(record.name, 100), en: clean(record.en, 100),
       genres: Array.isArray(record.genres) ? record.genres.map(v => clean(v, 40)).filter(Boolean).slice(0, 10) : [],
       group: Array.isArray(record.group) ? [...new Set(record.group.filter(v => groups.includes(v)))] : [],
       hours, time: hours !== undefined ? hours.toLocaleString('ko-KR') + '시간+' : period || '플레이 시간 미기록',
@@ -41,7 +48,17 @@ const RecordStore = (() => {
     records = next; warning = '';
   }
   return { groups, normalize, safeUrl, get warning() { return warning; }, all: () => records,
-    put(record) { const item = normalize(record), next = records.filter(v => v.id !== item.id); next.push(item); save(next); return item; },
+    merge(baseGames) {
+      const overrides = new Map(records.map(record => [record.id, record]));
+      const baseIds = new Set(baseGames.map(game => game.id));
+      return [...baseGames.map(game => overrides.get(game.id) || game), ...records.filter(record => !baseIds.has(record.id))]
+        .sort((a, b) => modifiedTime(b.updatedAt) - modifiedTime(a.updatedAt));
+    },
+    put(record) {
+      const updatedAt = Math.max(Date.now(), ...records.map(item => modifiedTime(item.updatedAt) + 1));
+      const item = normalize({...record, updatedAt}), next = records.filter(v => v.id !== item.id);
+      next.push(item); save(next); return item;
+    },
     remove(id) { const removed = records.find(v => v.id === id); save(records.filter(v => v.id !== id)); return removed; }
   };
 })();

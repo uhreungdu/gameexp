@@ -22,12 +22,13 @@ document.body.insertAdjacentHTML('beforeend', `
 </dialog>
 <dialog id="delete-record" class="delete-dialog" aria-labelledby="delete-title"><h2 id="delete-title">게임 기록을 삭제할까요?</h2><p>직접 추가한 이 기록과 커버 이미지가 이 브라우저에서 삭제됩니다.</p><p id="delete-error" class="form-error" role="alert" hidden></p><div class="editor-actions"><button class="quiet-button" id="cancel-delete">취소</button><button class="primary-button" id="confirm-delete">삭제</button></div></dialog>
 <div id="record-toast" class="record-toast" role="status" aria-live="polite" hidden></div>`);
-let editingId = null, editingCover = '', coverVersion = 0, coverPending = false, deletingId = null, editorTrigger = null, toastTimer;
+let editingId = null, editingCover = '', editingDefaultCover = '', coverVersion = 0, coverPending = false, deletingId = null, editorTrigger = null, toastTimer;
 const form = $('#game-form');
 function toast(message) { clearTimeout(toastTimer); $('#record-toast').textContent = message; $('#record-toast').hidden = false; toastTimer = setTimeout(() => { $('#record-toast').hidden = true; }, 6000); }
 function formError(message) { $('#form-error').textContent = message; $('#form-error').hidden = !message; }
 function showCover() {
-  $('#cover-preview').innerHTML = editingCover ? `<img src="${editingCover}" alt="선택한 커버 미리보기">` : '이미지<br>선택';
+  const cover = editingCover || editingDefaultCover;
+  $('#cover-preview').innerHTML = cover ? `<img src="${escapeHTML(cover)}" alt="현재 커버 미리보기">` : '이미지<br>선택';
   $('#remove-cover').hidden = !editingCover;
 }
 function addDocRow(doc = {}) {
@@ -38,7 +39,9 @@ function addDocRow(doc = {}) {
 }
 function openEditor(game = null) {
   editorTrigger = document.activeElement;
-  editingId = game?.id || null; editingCover = game?.cover || ''; coverVersion++; coverPending = false;
+  editingId = game?.id || null; editingCover = game?.cover || '';
+  editingDefaultCover = game && !game.custom ? (game.image || `assets/${game.id}.img`) : '';
+  coverVersion++; coverPending = false;
   form.reset(); $('#form-documents').replaceChildren(); formError('');
   for (const key of ['name', 'en', 'hours', 'period', 'basis', 'intro', 'title', 'body']) form.elements.namedItem(key).value = game?.[key] ?? '';
   // When only a period was entered it is stored as the card's time label.
@@ -48,6 +51,7 @@ function openEditor(game = null) {
   form.querySelectorAll('[name="group"]').forEach(c => { c.checked = !!game?.group.includes(c.value); });
   for (const doc of game?.docs || []) addDocRow(doc);
   $('#editor-title').textContent = game ? '게임 기록 수정' : '새로운 게임 기록';
+  $('.editor-description').textContent = game ? '기존 기록을 수정하거나 기획 작업물의 ‘+ 문서 링크’로 문서를 추가하세요.' : '플레이하며 기억에 남은 순간을 남겨보세요. 게임명만 입력해도 저장할 수 있습니다.';
   $('#save-game').textContent = game ? '수정 내용 저장' : '기록 저장'; $('#save-game').disabled = false;
   showCover(); $('#record-editor').showModal(); $('#record-editor').scrollTop = 0; document.body.classList.add('modal-open');
   form.elements.namedItem('name').focus({preventScroll: true});
@@ -92,7 +96,7 @@ form.addEventListener('submit', e => {
 });
 $('#detail').addEventListener('click', e => {
   const edit = e.target.closest('[data-edit]');
-  if (edit) { const game = RecordStore.all().find(g => g.id === edit.dataset.edit); if (game) { $('#detail').close(); openEditor(game); } }
+  if (edit) { const game = allGames().find(g => g.id === edit.dataset.edit); if (game) { $('#detail').close(); openEditor(game); } }
   const remove = e.target.closest('[data-delete]');
   if (remove) { deletingId = remove.dataset.delete; $('#delete-error').hidden = true; $('#delete-record').showModal(); }
 });
