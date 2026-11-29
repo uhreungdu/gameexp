@@ -11,6 +11,10 @@ const RecordStore = (() => {
     const time = typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) : 0;
     return Number.isFinite(time) && time > 0 ? time : 0;
   };
+  const documentKey = url => {
+    const driveFile = /^https?:\/\/drive\.google\.com\/file\/d\/([^/?#]+)\/view(?:[?#].*)?$/.exec(url);
+    return driveFile ? 'drive:' + driveFile[1] : url;
+  };
   function normalize(record) {
     if (!record || typeof record !== 'object') throw new Error('게임명이 없는 기록이 있습니다.');
     const id = clean(record.id, 100);
@@ -28,13 +32,18 @@ const RecordStore = (() => {
       if (!title || !url) throw new Error('기획 문서의 제목과 웹 주소를 확인해주세요.');
       return { title, url, type: clean(d.type, 40) || '기획 작업물' };
     }) : [];
-    const period = clean(record.period, 100);
+    const period = clean(record.period ?? (base && hours === undefined ? base.time : ''), 100);
     return { ...base, id, custom: !base, updatedAt: modifiedTime(record.updatedAt), name: clean(record.name, 100), en: clean(record.en, 100),
       genres: Array.isArray(record.genres) ? record.genres.map(v => clean(v, 40)).filter(Boolean).slice(0, 10) : [],
-      group: Array.isArray(record.group) ? [...new Set(record.group.filter(v => groups.includes(v)))] : [],
+      group: Array.isArray(record.group) ? groups.filter(value => record.group.includes(value)) : [],
       hours, time: hours !== undefined ? hours.toLocaleString('ko-KR') + '시간+' : period || '플레이 시간 미기록',
       period, basis: clean(record.basis, 100), playing: record.playing === true,
       title: clean(record.title, 200), intro: clean(record.intro, 5000), body: clean(record.body, 15000), cover, docs };
+  }
+  function sameContent(a, b) {
+    const {updatedAt: aTime, ...aContent} = normalize(a);
+    const {updatedAt: bTime, ...bContent} = normalize(b);
+    return JSON.stringify(aContent) === JSON.stringify(bContent);
   }
   let records = [], warning = '';
   try {
@@ -42,6 +51,7 @@ const RecordStore = (() => {
     if (raw) { const parsed = JSON.parse(raw); if (!Array.isArray(parsed)) throw new Error(); records = parsed.map(normalize); }
   } catch { warning = '저장된 기록을 읽지 못했습니다. 브라우저의 저장 설정을 확인해주세요.'; }
   function save(next) {
+    if (typeof editingEnabled !== 'undefined' && !editingEnabled) throw new Error('지금은 기록을 열람만 할 수 있습니다.');
     if (warning) throw new Error('저장된 기록을 읽을 수 없어 덮어쓰기를 중단했습니다. 브라우저의 저장 설정을 확인해주세요.');
     try { localStorage.setItem(KEY, JSON.stringify(next)); }
     catch { throw new Error('이 브라우저에 저장하지 못했습니다. 저장 공간을 확인하거나 커버 이미지를 줄여주세요.'); }
@@ -51,10 +61,24 @@ const RecordStore = (() => {
     merge(baseGames) {
       const overrides = new Map(records.map(record => [record.id, record]));
       const baseIds = new Set(baseGames.map(game => game.id));
-      return [...baseGames.map(game => overrides.get(game.id) || game), ...records.filter(record => !baseIds.has(record.id))]
+      return [...baseGames.map(game => {
+        const saved = overrides.get(game.id);
+        if (!saved) return game;
+        const publishedTime = modifiedTime(game.updatedAt);
+        let docs = saved.docs;
+        if (publishedTime > modifiedTime(saved.updatedAt)) {
+          const publishedDocs = new Map(game.docs.map(doc => [documentKey(doc.url), doc]));
+          for (const doc of saved.docs) if (!publishedDocs.has(documentKey(doc.url))) publishedDocs.set(documentKey(doc.url), doc);
+          docs = [...publishedDocs.values()];
+        }
+        return {...saved, docs, updatedAt: sameContent(saved, game) ? publishedTime : Math.max(publishedTime, modifiedTime(saved.updatedAt))};
+      }), ...records.filter(record => !baseIds.has(record.id))]
         .sort((a, b) => modifiedTime(b.updatedAt) - modifiedTime(a.updatedAt));
     },
     put(record) {
+      if (typeof editingEnabled !== 'undefined' && !editingEnabled) throw new Error('지금은 기록을 열람만 할 수 있습니다.');
+      const current = records.find(item => item.id === record.id) || (typeof games === 'undefined' ? undefined : games.find(game => game.id === record.id));
+      if (current && sameContent(current, record)) return current;
       const updatedAt = Math.max(Date.now(), ...records.map(item => modifiedTime(item.updatedAt) + 1));
       const item = normalize({...record, updatedAt}), next = records.filter(v => v.id !== item.id);
       next.push(item); save(next); return item;

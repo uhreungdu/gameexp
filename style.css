@@ -69,6 +69,7 @@ h2 { font-size: 27px; letter-spacing: -1px; margin: 0; font-weight: 700; }
 /* Balance the visible Korean glyphs, whose font boxes have different vertical metrics. */
 .library-heading #add-game { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; flex-shrink: 0; white-space: nowrap; }
 .library-heading #add-game>span { transform: translateY(.11em); }
+.library-heading #add-game[hidden] { display: none; }
 .library-description { margin: 0; font-size: 13.2px; color: var(--muted); line-height: 1.8; }
 .primary-button,.quiet-button { font-size: 13.2px; border-radius: 4px; padding: 10px 15px; font-weight: 500; line-height: 1.5; }
 .primary-button { background: var(--accent); color: white; border: 1px solid var(--accent); }

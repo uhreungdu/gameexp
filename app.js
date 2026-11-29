@@ -1,5 +1,9 @@
 const $ = selector => document.querySelector(selector);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Set to true to restore the browser-local add/edit/delete controls.
+const editingEnabled = false;
+$('#add-game').hidden = !editingEnabled;
+$('#add-game').disabled = !editingEnabled;
 let currentTab = 'all', genre = '전체', opener = null;
 const allGames = () => RecordStore.merge(games);
 const genreNames = ['전체', ...RecordStore.groups];
@@ -48,7 +52,7 @@ function openDetail(id, trigger) {
   if (!g) return;
   opener = trigger;
   const index = list.indexOf(g);
-  $('#detail-content').innerHTML = `<div class="detail-cover">${imageHTML(g)}</div><div class="detail-body"><h2 id="detail-title">${escapeHTML(g.name)}</h2><p class="detail-meta">${g.playing ? '<span class="status-badge">플레이 중</span> · ' : ''}${escapeHTML(g.time)}${g.period && g.hours != null ? ' · ' + escapeHTML(g.period) : ''}${g.basis ? ' · ' + escapeHTML(g.basis) + ' 기준' : ''}</p><div class="detail-tags">${g.genres.map(t => `<span>${escapeHTML(t)}</span>`).join('')}</div>${g.intro ? `<p class="detail-intro">${escapeHTML(g.intro)}</p>` : ''}<p class="eyebrow">인상 깊었던 점</p><h3>${escapeHTML(g.title || '플레이의 기록')}</h3><p class="detail-text">${escapeHTML(g.body || '아직 감상을 남기지 않았습니다.')}</p>${g.docs.length ? `<div class="detail-docs"><h3>기획 작업물 <small>${g.docs.length}</small></h3>${g.docs.map(d => `<a href="${escapeHTML(d.url)}" target="_blank" rel="noopener noreferrer"><span><small>${escapeHTML(d.type)}</small>${escapeHTML(d.title)}</span><b>↗</b></a>`).join('')}</div>` : ''}<div class="custom-controls"><span>수정 내용은 이 브라우저에 저장됩니다.</span><button class="quiet-button" data-edit="${g.id}">기록 수정</button>${g.custom ? `<button class="quiet-button danger" data-delete="${g.id}">기록 삭제</button>` : ''}</div><div class="detail-navigation"><button data-next="${list[(index + list.length - 1) % list.length].id}">← 이전 게임</button><button data-next="${list[(index + 1) % list.length].id}">다음 게임 →</button></div></div>`;
+  $('#detail-content').innerHTML = `<div class="detail-cover">${imageHTML(g)}</div><div class="detail-body"><h2 id="detail-title">${escapeHTML(g.name)}</h2><p class="detail-meta">${g.playing ? '<span class="status-badge">플레이 중</span> · ' : ''}${escapeHTML(g.time)}${g.period && g.hours != null ? ' · ' + escapeHTML(g.period) : ''}${g.basis ? ' · ' + escapeHTML(g.basis) + ' 기준' : ''}</p><div class="detail-tags">${g.genres.map(t => `<span>${escapeHTML(t)}</span>`).join('')}</div>${g.intro ? `<p class="detail-intro">${escapeHTML(g.intro)}</p>` : ''}<p class="eyebrow">인상 깊었던 점</p><h3>${escapeHTML(g.title || '플레이의 기록')}</h3><p class="detail-text">${escapeHTML(g.body || '아직 감상을 남기지 않았습니다.')}</p>${g.docs.length ? `<div class="detail-docs"><h3>기획 작업물 <small>${g.docs.length}</small></h3>${g.docs.map(d => `<a href="${escapeHTML(d.url)}" target="_blank" rel="noopener noreferrer"><span><small>${escapeHTML(d.type)}</small>${escapeHTML(d.title)}</span><b>↗</b></a>`).join('')}</div>` : ''}${editingEnabled ? `<div class="custom-controls"><span>수정 내용은 이 브라우저에 저장됩니다.</span><button class="quiet-button" data-edit="${g.id}">기록 수정</button>${g.custom ? `<button class="quiet-button danger" data-delete="${g.id}">기록 삭제</button>` : ''}</div>` : ''}<div class="detail-navigation"><button data-next="${list[(index + list.length - 1) % list.length].id}">← 이전 게임</button><button data-next="${list[(index + 1) % list.length].id}">다음 게임 →</button></div></div>`;
   if (!$('#detail').open) { $('#detail').showModal(); document.body.classList.add('modal-open'); }
   $('#detail').scrollTop = 0;
   $('#detail-title').setAttribute('tabindex', '-1');

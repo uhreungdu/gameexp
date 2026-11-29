@@ -1,3 +1,5 @@
+// Keep editor code available for later, without creating controls in viewing mode.
+if (editingEnabled) {
 document.body.insertAdjacentHTML('beforeend', `
 <dialog id="record-editor" class="editor-dialog" aria-labelledby="editor-title">
   <button type="button" class="close" id="close-editor" aria-label="게임 입력 창 닫기">×</button>
@@ -105,3 +107,4 @@ $('#confirm-delete').addEventListener('click', () => {
   try { const record = RecordStore.remove(deletingId); $('#delete-record').close(); $('#detail').close(); render(); $('#add-game').focus({preventScroll: true}); toast(`${record.name} 기록을 삭제했습니다.`); }
   catch (error) { $('#delete-error').textContent = error.message; $('#delete-error').hidden = false; }
 });
+}
